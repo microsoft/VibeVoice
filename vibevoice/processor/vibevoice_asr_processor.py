@@ -6,7 +6,7 @@ import os
 import json
 import math
 import warnings
-from typing import List, Optional, Union, Dict, Any, Tuple
+from typing import List, Optional, Union, Dict, Any
 
 import numpy as np
 import torch
@@ -267,10 +267,8 @@ class VibeVoiceASRProcessor:
         
         # Handle single vs batch input
         if isinstance(audio, list):
-            is_batched = True
             audio_list = audio
         else:
-            is_batched = False
             audio_list = [audio]
         
         # Process each audio input
@@ -542,17 +540,7 @@ class VibeVoiceASRProcessor:
                 if json_start == -1:
                     json_start = text.find("{")
                 if json_start != -1:
-                    # Find matching closing bracket
-                    bracket_count = 0
-                    json_end = json_start
-                    for i in range(json_start, len(text)):
-                        if text[i] in "[{":
-                            bracket_count += 1
-                        elif text[i] in "]}":
-                            bracket_count -= 1
-                            if bracket_count == 0:
-                                json_end = i + 1
-                                break
+                    _, json_end = json.JSONDecoder().raw_decode(text, json_start)
                     json_str = text[json_start:json_end]
                 else:
                     json_str = text
