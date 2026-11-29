@@ -618,17 +618,11 @@ class VibeVoiceProcessor:
         if not parsed_lines:
             raise ValueError("No valid speaker lines found in script")
         
-        # Check if we need to normalize speaker IDs (only if all are > 0)
-        min_speaker_id = min(speaker_ids)
-        if min_speaker_id > 0:
-            # Normalize to start from 0
-            normalized_lines = []
-            for speaker_id, text in parsed_lines:
-                normalized_lines.append((speaker_id - 1, text))
-            return normalized_lines
-        else:
-            # Keep original IDs
-            return parsed_lines
+        id_map = {
+            speaker_id: index
+            for index, speaker_id in enumerate(sorted(set(speaker_ids)))
+        }
+        return [(id_map[speaker_id], text) for speaker_id, text in parsed_lines]
 
     def _merge_inputs(self, text_inputs: BatchEncoding, audio_inputs: Dict) -> BatchEncoding:
         """Merge text and audio inputs into a single BatchEncoding."""
