@@ -3,8 +3,6 @@ Processor class for VibeVoice models.
 """
 
 import os
-import json
-import warnings
 from typing import List, Optional, Union, Dict, Any
 
 import numpy as np
@@ -263,7 +261,12 @@ class VibeVoiceTokenizerProcessor(FeatureExtractionMixin):
         original_normalize = self.normalize_audio
         if normalize is not None:
             self.normalize_audio = normalize
-        
+            if normalize and self.normalizer is None:
+                self.normalizer = AudioNormalizer(
+                    target_dB_FS=self.feature_extractor_dict["target_dB_FS"],
+                    eps=self.feature_extractor_dict["eps"],
+                )
+
         try:
             processed = self._process_single_audio(audio_array)
         finally:
