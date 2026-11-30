@@ -87,6 +87,20 @@ python demo/vibevoice_asr_gradio_demo.py --model_path microsoft/VibeVoice-ASR --
 python demo/vibevoice_asr_inference_from_file.py --model_path microsoft/VibeVoice-ASR --audio_files [add an audio path here] 
 ```
 
+### Troubleshooting quiet speech in stereo recordings
+
+The demo converts stereo audio to mono before transcription. If the channels have
+opposite polarity, speech can become quiet or disappear in the mono mix. If this
+happens, listen to each channel separately and retry with the clearer one.
+
+To save only the left channel as mono with FFmpeg:
+
+```bash
+ffmpeg -i input.wav -af 'pan=mono|c0=c0' mono-left.wav
+```
+
+Use `pan=mono|c0=c1` to select the right channel. Upload the mono file to the
+Gradio demo or pass it to the file inference script.
 
 ## Finetuning
 LoRA (Low-Rank Adaptation) fine-tuning is supported. See [Finetuning](../finetuning-asr/README.md) for detailed guide.
