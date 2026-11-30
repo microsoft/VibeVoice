@@ -59,7 +59,7 @@ from vibevoice.processor.audio_utils import load_audio_use_ffmpeg, COMMON_AUDIO_
 class VibeVoiceASRInference:
     """Simple inference wrapper for VibeVoice ASR model."""
     
-    def __init__(self, model_path: str, device: str = "cuda", dtype: torch.dtype = torch.bfloat16, attn_implementation: str = "flash_attention_2"):
+    def __init__(self, model_path: str, device: str = "cuda", dtype: torch.dtype = torch.bfloat16, attn_implementation: str = "flash_attention_2", tokenizer_path: Optional[str] = None):
         """
         Initialize the ASR inference pipeline.
         
@@ -68,11 +68,15 @@ class VibeVoiceASRInference:
             device: Device to run inference on (cuda, mps, xpu, cpu, auto)
             dtype: Data type for model weights
             attn_implementation: Attention implementation to use ('flash_attention_2', 'sdpa', 'eager')
+            tokenizer_path: Optional local directory or Hub id for the text tokenizer (for offline use)
         """
         print(f"Loading VibeVoice ASR model from {model_path}")
         
         # Load processor
-        self.processor = VibeVoiceASRProcessor.from_pretrained(model_path)
+        processor_kwargs = {}
+        if tokenizer_path:
+            processor_kwargs["language_model_pretrained_name"] = tokenizer_path
+        self.processor = VibeVoiceASRProcessor.from_pretrained(model_path, **processor_kwargs)
         
         # Load model with device-specific handling
         print(f"Using attention implementation: {attn_implementation}")
@@ -493,7 +497,7 @@ def slice_audio_to_temp(
     return temp_file.name, None
 
 
-def initialize_model(model_path: str, device: str = "cuda", attn_implementation: str = "flash_attention_2"):
+def initialize_model(model_path: str, device: str = "cuda", attn_implementation: str = "flash_attention_2", tokenizer_path: Optional[str] = None):
     """Initialize the ASR model."""
     global asr_model
     try:
@@ -506,7 +510,8 @@ def initialize_model(model_path: str, device: str = "cuda", attn_implementation:
             model_path=model_path,
             device=device,
             dtype=dtype,
-            attn_implementation=attn_implementation
+            attn_implementation=attn_implementation,
+            tokenizer_path=tokenizer_path,
         )
         return f"✅ Model loaded successfully from {model_path}"
     except Exception as e:
@@ -964,6 +969,7 @@ def create_gradio_interface(
     default_max_tokens: int = 8192,
     device: str = "auto",
     attn_implementation: str = "auto",
+    tokenizer_path: Optional[str] = None,
 ):
     """Create and launch Gradio interface.
     
@@ -972,11 +978,12 @@ def create_gradio_interface(
         default_max_tokens: Default value for max_new_tokens slider
         device: Device to run inference on ('auto', 'cuda', 'mps', 'xpu', 'cpu')
         attn_implementation: Attention implementation to use ('auto', 'flash_attention_2', 'sdpa', 'eager')
+        tokenizer_path: Optional local directory or Hub id for the text tokenizer (for offline use)
     """
     
     # Initialize model at startup
     device, attn_implementation = _detect_device_and_attn(device, attn_implementation)
-    model_status = initialize_model(model_path, device, attn_implementation)
+    model_status = initialize_model(model_path, device, attn_implementation, tokenizer_path)
     print(model_status)
     
     # Exit if model loading failed
@@ -1199,6 +1206,13 @@ def main():
         help="Path to the model (HuggingFace format directory or model name)"
     )
     parser.add_argument(
+        "--tokenizer_path",
+        type=str,
+        default=None,
+        help="Local directory (or Hub id) holding the Qwen2.5 tokenizer files. "
+             "The ASR checkpoint ships none, so set this when running offline."
+    )
+    parser.add_argument(
         "--device",
         type=str,
         default="auto",
@@ -1244,6 +1258,7 @@ def main():
         default_max_tokens=args.max_new_tokens,
         device=args.device,
         attn_implementation=args.attn_implementation,
+        tokenizer_path=args.tokenizer_path,
     )
     
     print(f"🚀 Starting VibeVoice ASR Demo...")

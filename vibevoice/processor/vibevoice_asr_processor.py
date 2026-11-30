@@ -171,10 +171,34 @@ class VibeVoiceASRProcessor:
         logger.info(f"Loading tokenizer from {language_model_pretrained_name}")
 
         if own_tokenizer or 'qwen' in str(language_model_pretrained_name).lower():
-            tokenizer = VibeVoiceASRTextTokenizerFast.from_pretrained(
-                language_model_pretrained_name,
-                **kwargs
-            )
+            try:
+                tokenizer = VibeVoiceASRTextTokenizerFast.from_pretrained(
+                    language_model_pretrained_name,
+                    **kwargs
+                )
+            except (OSError, TypeError) as e:
+                # OSError: nothing could be fetched (offline, no network, bad name).
+                # TypeError: a tokenizer_config.json was found but vocab.json /
+                # merges.txt / tokenizer.json were not, and Qwen2Tokenizer ends up
+                # calling open(None). Both are opaque, and neither says that the
+                # ASR checkpoint itself ships no tokenizer.
+                raise OSError(
+                    f"Could not load the text tokenizer from "
+                    f"{language_model_pretrained_name!r} ({type(e).__name__}: {e}).\n"
+                    + ("The checkpoint at this path has a tokenizer_config.json but "
+                       "its tokenizer files are incomplete; it needs vocab.json and "
+                       "merges.txt, or tokenizer.json, next to it."
+                       if own_tokenizer else
+                       f"{pretrained_model_name_or_path!r} does not ship tokenizer "
+                       f"files, so the tokenizer is loaded from "
+                       f"{language_model_pretrained_name!r}, which needs network "
+                       f"access to the Hugging Face Hub or a local copy. For "
+                       f"offline use, download that repo's tokenizer files "
+                       f"(tokenizer.json, tokenizer_config.json, vocab.json, "
+                       f"merges.txt) and pass the directory as "
+                       f"language_model_pretrained_name (--tokenizer_path in the "
+                       f"ASR demos).")
+                ) from e
         else:
             raise ValueError(f"Unsupported tokenizer type for {language_model_pretrained_name}")
         

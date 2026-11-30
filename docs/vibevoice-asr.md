@@ -87,6 +87,15 @@ python demo/vibevoice_asr_gradio_demo.py --model_path microsoft/VibeVoice-ASR --
 python demo/vibevoice_asr_inference_from_file.py --model_path microsoft/VibeVoice-ASR --audio_files [add an audio path here] 
 ```
 
+### Offline / air-gapped use
+The `microsoft/VibeVoice-ASR` checkpoint does not include tokenizer files, so the text tokenizer is downloaded from the Qwen2.5 Hub repo at load time (`Qwen/Qwen2.5-7B` in the file-inference demo, `Qwen/Qwen2.5-1.5B` by default elsewhere; Qwen2.5 sizes share one vocabulary). Without network access this fails. To run offline, fetch the tokenizer files once while online and point `--tokenizer_path` at them:
+```bash
+huggingface-cli download Qwen/Qwen2.5-7B tokenizer.json tokenizer_config.json vocab.json merges.txt --local-dir ./qwen2.5-tokenizer
+
+python demo/vibevoice_asr_gradio_demo.py --model_path /path/to/VibeVoice-ASR --tokenizer_path ./qwen2.5-tokenizer
+```
+In Python, pass the same directory as `VibeVoiceASRProcessor.from_pretrained(model_path, language_model_pretrained_name="./qwen2.5-tokenizer")`.
+
 
 ## Finetuning
 LoRA (Low-Rank Adaptation) fine-tuning is supported. See [Finetuning](../finetuning-asr/README.md) for detailed guide.
