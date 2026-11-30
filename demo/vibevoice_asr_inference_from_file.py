@@ -31,7 +31,8 @@ class VibeVoiceASRBatchInference:
         model_path: str, 
         device: str = "cuda", 
         dtype: torch.dtype = torch.bfloat16,
-        attn_implementation: str = "sdpa"
+        attn_implementation: str = "sdpa",
+        tokenizer_path: str = "Qwen/Qwen2.5-7B",
     ):
         """
         Initialize the ASR batch inference pipeline.
@@ -41,13 +42,14 @@ class VibeVoiceASRBatchInference:
             device: Device to run inference on (cuda, mps, xpu, cpu, auto)
             dtype: Data type for model weights
             attn_implementation: Attention implementation to use ('flash_attention_2', 'sdpa', 'eager')
+            tokenizer_path: Local directory or Hub id for the text tokenizer (the ASR checkpoint ships none)
         """
         print(f"Loading VibeVoice ASR model from {model_path}")
         
         # Load processor
         self.processor = VibeVoiceASRProcessor.from_pretrained(
             model_path,
-            language_model_pretrained_name="Qwen/Qwen2.5-7B"
+            language_model_pretrained_name=tokenizer_path
         )
         
         # Load model with specified attention implementation
@@ -404,6 +406,13 @@ def main():
         help="Path to the model checkpoint"
     )
     parser.add_argument(
+        "--tokenizer_path",
+        type=str,
+        default="Qwen/Qwen2.5-7B",
+        help="Local directory (or Hub id) holding the Qwen2.5 tokenizer files. "
+             "The ASR checkpoint ships none, so point this at a local copy when running offline."
+    )
+    parser.add_argument(
         "--audio_files", 
         type=str, 
         nargs='+',
@@ -545,7 +554,8 @@ def main():
         model_path=args.model_path,
         device=args.device,
         dtype=model_dtype,
-        attn_implementation=args.attn_implementation
+        attn_implementation=args.attn_implementation,
+        tokenizer_path=args.tokenizer_path,
     )
     
     # If temperature is 0, use greedy decoding (no sampling)
