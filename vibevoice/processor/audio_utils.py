@@ -215,3 +215,68 @@ class AudioNormalizer:
         # Then avoid clipping
         audio, _ = self.avoid_clipping(audio)
         return audio
+
+
+def warn_if_stereo_phase_cancellation(
+    audio: np.ndarray,
+    *,
+    loss_db_threshold: float = 10.0,
+    corr_threshold: float = -0.5,
+    eps: float = 1e-12,
+) -> Optional[float]:
+    """Warn if a stereo signal has inverted polarity that cancels out when downmixed to mono.
+
+    Returns the estimated downmix attenuation in dB if cancellation is detected, else None.
+    """
+    import warnings
+
+    arr = np.asarray(audio, dtype=np.float32)
+    if arr.ndim != 2:
+        return None
+    if arr.shape[1] == 2:
+        left, right = arr[:, 0], arr[:, 1]
+    elif arr.shape[0] == 2:
+        left, right = arr[0], arr[1]
+    else:
+        return None
+
+    if left.size == 0:
+        return None
+
+    e_left = float(np.mean(left * left))
+    e_right = float(np.mean(right * right))
+    max_energy = max(e_left, e_right)
+    if max_energy <= eps:
+        return None
+
+    mono = 0.5 * (left + right)
+    e_mono = float(np.mean(mono * mono))
+    denom = float(np.sqrt(e_left * e_right))
+    corr = float(np.mean(left * right) / denom) if denom > eps else 0.0
+    loss_db = 10.0 * float(np.log10(max_energy / max(e_mono, eps)))
+
+    if corr <= corr_threshold and loss_db >= loss_db_threshold:
+        warnings.warn(
+            f"Potential stereo phase cancellation detected (channel correlation={corr:.2f}, "
+            f"estimated mono downmix attenuation={loss_db:.1f} dB). "
+            "Averaging channels to mono may severely attenuate speech; consider extracting a single channel.",
+            UserWarning,
+            stacklevel=2,
+        )
+        return loss_db
+    return None
+
+
+def downmix_to_mono(audio: np.ndarray, *, warn_on_phase_cancellation: bool = True) -> np.ndarray:
+    """Convert a 1D or multi-channel waveform to 1D mono, warning on stereo phase cancellation."""
+    arr = np.asarray(audio, dtype=np.float32)
+    if arr.ndim <= 1:
+        return arr.reshape(-1)
+    if arr.ndim == 2:
+        if 1 in arr.shape:
+            return arr.reshape(-1)
+        channel_axis = 0 if arr.shape[0] <= 16 and arr.shape[0] < arr.shape[1] else 1
+        if warn_on_phase_cancellation and arr.shape[channel_axis] == 2:
+            warn_if_stereo_phase_cancellation(arr)
+        return arr.mean(axis=channel_axis)
+    return arr.reshape(-1)
