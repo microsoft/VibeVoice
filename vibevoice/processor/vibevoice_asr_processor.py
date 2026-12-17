@@ -16,10 +16,11 @@ from transformers.utils import TensorType, logging
 from .vibevoice_tokenizer_processor import VibeVoiceTokenizerProcessor, AudioNormalizer
 
 try:
-    from .audio_utils import load_audio_use_ffmpeg
+    from .audio_utils import downmix_to_mono, load_audio_use_ffmpeg
     HAS_FFMPEG_UTILS = True
 except ImportError:
     HAS_FFMPEG_UTILS = False
+    downmix_to_mono = None
     warnings.warn("audio_utils not available, will fall back to soundfile for audio loading")
 
 logger = logging.get_logger(__name__)
@@ -328,12 +329,20 @@ class VibeVoiceASRProcessor:
                     import soundfile as sf
                     audio_array, file_sr = sf.read(audio)
                     if audio_array.ndim > 1:
-                        audio_array = audio_array.mean(axis=1)  # Convert to mono
+                        audio_array = (
+                            downmix_to_mono(audio_array)
+                            if downmix_to_mono is not None
+                            else audio_array.mean(axis=1)
+                        )
             else:
                 import soundfile as sf
                 audio_array, file_sr = sf.read(audio)
                 if audio_array.ndim > 1:
-                    audio_array = audio_array.mean(axis=1)  # Convert to mono
+                    audio_array = (
+                        downmix_to_mono(audio_array)
+                        if downmix_to_mono is not None
+                        else audio_array.mean(axis=1)
+                    )
             
             # Resample if needed
             if file_sr != self.target_sample_rate:
@@ -346,11 +355,19 @@ class VibeVoiceASRProcessor:
         elif isinstance(audio, torch.Tensor):
             audio_array = audio.cpu().numpy()
             if audio_array.ndim > 1:
-                audio_array = audio_array.squeeze()
+                audio_array = (
+                    downmix_to_mono(audio_array)
+                    if downmix_to_mono is not None
+                    else audio_array.squeeze()
+                )
         else:
             audio_array = np.array(audio, dtype=np.float32)
             if audio_array.ndim > 1:
-                audio_array = audio_array.squeeze()
+                audio_array = (
+                    downmix_to_mono(audio_array)
+                    if downmix_to_mono is not None
+                    else audio_array.squeeze()
+                )
         
         # Ensure float32
         audio_array = audio_array.astype(np.float32)
