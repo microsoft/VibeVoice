@@ -48,11 +48,8 @@ class VibeVoiceTokenizerProcessor(FeatureExtractionMixin):
         self.sampling_rate = sampling_rate
         self.normalize_audio = normalize_audio
         
-        # Initialize audio normalizer if needed
-        if self.normalize_audio:
-            self.normalizer = AudioNormalizer(target_dB_FS=target_dB_FS, eps=eps)
-        else:
-            self.normalizer = None
+        # Always build the normalizer so preprocess_audio(normalize=True) can override the default
+        self.normalizer = AudioNormalizer(target_dB_FS=target_dB_FS, eps=eps)
         
         # Save config
         self.feature_extractor_dict = {
